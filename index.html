@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#111827" />
+<title>Reverse Charades</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#111827;background:#f3f4f6}
+*{box-sizing:border-box}
+body{margin:0;padding:18px;min-height:100vh}
+main{max-width:720px;margin:0 auto}
+h1{margin:4px 0 14px;font-size:28px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+.stat,.panel{background:#fff;border:1px solid #d1d5db;border-radius:16px}
+.stat{padding:10px;text-align:center}
+.stat small{display:block;color:#6b7280}
+.stat strong{display:block;font-size:24px;margin-top:3px}
+.panel{padding:14px}
+label{display:block;font-weight:600;margin-bottom:6px}
+select,button{width:100%;font:inherit;border-radius:12px;padding:13px 14px}
+select{border:1px solid #9ca3af;background:#fff}
+.prompt{margin:14px 0;min-height:190px;border-radius:18px;background:#eef2ff;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;font-size:38px;font-weight:700}
+.buttons{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{border:1px solid #9ca3af;background:#fff;font-weight:700;cursor:pointer}
+button.primary{background:#111827;color:#fff;border-color:#111827}
+button:active{transform:scale(.99)}
+.wide{margin-top:10px}
+details{margin-top:12px;background:#fff;border:1px solid #d1d5db;border-radius:14px;padding:12px}
+summary{font-weight:700;cursor:pointer}
+.host-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.hint{color:#6b7280;font-size:14px;line-height:1.4}
+@media(max-width:520px){
+  body{padding:12px}
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .prompt{font-size:32px;min-height:210px}
+}
+</style>
+</head>
+<body>
+<main>
+<h1>Reverse Charades</h1>
+
+<section class="stats">
+<div class="stat"><small>Remaining</small><strong id="remaining">0</strong></div>
+<div class="stat"><small>Correct</small><strong id="correctCount">0</strong></div>
+<div class="stat"><small>Passed</small><strong id="passCount">0</strong></div>
+<div class="stat"><small>Round</small><strong id="roundCount">1</strong></div>
+</section>
+
+<section class="panel">
+<label for="category">Prompt set</label>
+<select id="category">
+<option value="mixed">Mixed office-friendly (100)</option>
+<option value="easy">Easy</option>
+<option value="workplace">Workplace</option>
+<option value="actions">Actions</option>
+<option value="fun">Fun & silly</option>
+</select>
+
+<div id="word" class="prompt" aria-live="polite">Tap Start</div>
+
+<div class="buttons">
+<button id="correctBtn" class="primary" type="button">Correct + Next</button>
+<button id="passBtn" type="button">Pass</button>
+</div>
+
+<button id="startBtn" class="wide" type="button">Start / New Prompt</button>
+</section>
+
+<details>
+<summary>Host controls</summary>
+<div class="host-grid">
+<button id="newRoundBtn" type="button">New Team Round</button>
+<button id="resetBtn" type="button">Reset Everything</button>
+</div>
+<p class="hint">New Team Round resets the score but keeps used prompts out of play. Reset Everything restores all prompts.</p>
+</details>
+</main>
+
+<script>
+const sets = {
+easy: [
+'Brushing teeth','Taking a selfie','Walking a dog','Making coffee','Riding a bicycle',
+'Opening an umbrella','Eating spaghetti','Taking a nap','Swimming','Playing guitar',
+'Catching a bus','Blowing up a balloon','Dancing','Bowling','Taking a photo',
+'Reading a book','Cooking dinner','Washing dishes','Flying a kite','Playing basketball',
+'Putting on shoes','Climbing a ladder','Walking in the rain','Carrying a heavy box','Running late'
+],
+workplace: [
+'Joining a video call','Typing an email','Giving a presentation','Fixing a printer','Brainstorming',
+'Interviewing a candidate','Working from home','Muting yourself','Sharing your screen','Office coffee break',
+'Missing a deadline','Reading a long document','Celebrating a launch','Calling IT support','Taking meeting notes',
+'Getting locked out','Writing on a whiteboard','Waiting for an elevator','Looking for a meeting room','Submitting an expense report',
+'Packing for a business trip','Receiving too many messages','Eating lunch at your desk','Getting an urgent request','Opening a laptop'
+],
+actions: [
+'Walking on hot sand','Escaping from bees','Trying to open a stuck jar','Sneaking past someone','Building a snowman',
+'Wrapping a present','Changing a tire','Putting out a fire','Searching for lost keys','Trying not to sneeze',
+'Carrying too many groceries','Chasing a runaway balloon','Learning to ski','Getting caught in the wind','Trying spicy food',
+'Walking through a spider web','Opening a surprise gift','Rock climbing','Taking a roller-coaster ride','Getting soaked by a wave',
+'Trying to catch a fly','Balancing on one foot','Walking like a robot','Hiding from the rain','Trying to stay awake'
+],
+fun: [
+'Pretending to be a superhero','Walking like a penguin','Dancing at a wedding','Getting scared by a mouse','Winning the lottery',
+'Seeing a ghost','Taking a group selfie','Trying to juggle','Singing karaoke','Playing air guitar',
+'Being stuck in traffic','Trying to catch popcorn','Walking a fashion runway','Pretending to be a dinosaur','Getting a surprise birthday cake',
+'Riding a horse','Trying to fly','Being chased by a dog','Building a sandcastle','Playing hide and seek',
+'Trying to lift a giant weight','Walking on the moon','Eating a giant burger','Taking a cold shower','Celebrating a sports victory'
+]
+};
+sets.mixed = [...sets.easy, ...sets.workplace, ...sets.actions, ...sets.fun];
+
+let used = new Set();
+let correct = 0;
+let passed = 0;
+let round = 1;
+let current = null;
+
+const wordEl = document.getElementById('word');
+const remainingEl = document.getElementById('remaining');
+const correctEl = document.getElementById('correctCount');
+const passEl = document.getElementById('passCount');
+const roundEl = document.getElementById('roundCount');
+const categoryEl = document.getElementById('category');
+
+function availableWords() {
+  return sets[categoryEl.value].filter(word => !used.has(word));
+}
+
+function updateStats() {
+  remainingEl.textContent = availableWords().length;
+  correctEl.textContent = correct;
+  passEl.textContent = passed;
+  roundEl.textContent = round;
+}
+
+function nextWord() {
+  const available = availableWords();
+  if (!available.length) {
+    current = null;
+    wordEl.textContent = 'No prompts left';
+    updateStats();
+    return;
+  }
+  current = available[Math.floor(Math.random() * available.length)];
+  used.add(current);
+  wordEl.textContent = current;
+  updateStats();
+}
+
+document.getElementById('startBtn').addEventListener('click', nextWord);
+
+document.getElementById('correctBtn').addEventListener('click', () => {
+  if (!current) return nextWord();
+  correct += 1;
+  nextWord();
+});
+
+document.getElementById('passBtn').addEventListener('click', () => {
+  if (!current) return nextWord();
+  passed += 1;
+  nextWord();
+});
+
+document.getElementById('newRoundBtn').addEventListener('click', () => {
+  round += 1;
+  correct = 0;
+  passed = 0;
+  current = null;
+  wordEl.textContent = 'Tap Start';
+  updateStats();
+});
+
+document.getElementById('resetBtn').addEventListener('click', () => {
+  used = new Set();
+  correct = 0;
+  passed = 0;
+  round = 1;
+  current = null;
+  wordEl.textContent = 'Tap Start';
+  updateStats();
+});
+
+categoryEl.addEventListener('change', () => {
+  current = null;
+  wordEl.textContent = 'Tap Start';
+  updateStats();
+});
+
+updateStats();
+</script>
+</body>
+</html>
